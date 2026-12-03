@@ -21,8 +21,25 @@ const modeVal = () => (document.getElementById("mode") as HTMLSelectElement).val
 
 const DIR_ARROW: Record<FocusDir, string> = { both: "↕", down: "↓", up: "↑" };
 
-/** Cycle order for the right-click audit mark. */
+/** Cycle order for the audit mark (kept for callers that still cycle). */
 const AUDIT_CYCLE: Array<AuditMark | undefined> = ["done", "warn", "skip", undefined];
+
+/** Width the ★ core marker takes in front of the table name. */
+export const CORE_W = 17;
+
+/** Five-point star path centred on (cx, cy). */
+function starPath(cx: number, cy: number, R: number, r: number): string {
+  let d = "";
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 ? r : R;
+    d += (i ? "L" : "M") + (cx + rad * Math.cos(a)).toFixed(2) + "," + (cy + rad * Math.sin(a)).toFixed(2);
+  }
+  return d + "Z";
+}
+
+/** True when hub edges should be faded (the Hubs toggle). Off by default: every FK line is drawn. */
+const hubFade = () => (document.getElementById("hubToggle") as HTMLInputElement).checked;
 
 // Build the persistent SVG shell: grid pattern + viewport/content groups.
 export function buildShell(): void {
@@ -42,7 +59,7 @@ export function buildShell(): void {
 /** CSS classes for one edge, distinguishing declared FKs from inferred guesses. */
 function edgeClass(r: Ref): string {
   if (r.inferred) return "edge soft" + (r.conf === "weak" ? " weak" : "");
-  return "edge" + (isHubEdge(r) ? " hub" : "");
+  return "edge" + (hubFade() && isHubEdge(r) ? " hub" : "");
 }
 
 // Draw one table node as an SVG group.
@@ -50,12 +67,21 @@ export function makeTableEl(t: Table, p: Point): SVGElement {
   sizeTable(t);
   const col = t.group ? groupColor(t.group) : "#2b3a5c";
   const mark = state.audit[t.name];
-  const cls = "grp" + (t.legacy ? " legacy" : "") + (mark ? " audit-" + mark : "");
+  const core = state.core.has(t.name);
+  const cls = "grp" + (t.legacy ? " legacy" : "") + (mark ? " audit-" + mark : "") + (core ? " core" : "");
   const g = el("g", { transform: `translate(${p.x},${p.y})`, "data-table": t.name }, cls);
   g.appendChild(el("rect", { x: 2, y: 3, rx: 9, width: t.width!, height: t.height! }, "tbl-shadow"));
   g.appendChild(el("rect", { x: 0, y: 0, rx: 9, width: t.width!, height: t.height! }, "tbl-body" + (t.legacy ? " legacy-body" : "")));
+  if (core) g.appendChild(el("rect", { x: -4, y: -4, rx: 12, width: t.width! + 8, height: t.height! + 8 }, "core-ring"));
   g.appendChild(el("path", { d: headPath(t.width!), fill: col }));
-  const nm = el("text", { x: PAD_X, y: HEAD_H / 2 + 5 }, "tbl-name");
+  if (core) {
+    const st = el("path", { d: starPath(PAD_X + 6, HEAD_H / 2, 7, 3) }, "core-star");
+    const ti = el("title");
+    ti.textContent = "Core app table";
+    st.appendChild(ti);
+    g.appendChild(st);
+  }
+  const nm = el("text", { x: PAD_X + (core ? CORE_W : 0), y: HEAD_H / 2 + 5 }, "tbl-name");
   nm.textContent = t.name;
   g.appendChild(nm);
   let rightX = t.width! - 12;
@@ -230,7 +256,7 @@ export function routeEdges(): void {
 }
 
 export function applyHubVisibility(): void {
-  const hide = (document.getElementById("hubToggle") as HTMLInputElement).checked && modeVal() === "domain";
+  const hide = hubFade() && modeVal() === "domain";
   document.querySelectorAll(".edge.hub").forEach((e) => e.classList.toggle("hide", hide));
   document.querySelectorAll(".edge-mark.hub").forEach((e) => e.classList.toggle("hide", hide));
 }
@@ -248,6 +274,12 @@ export function cycleAudit(name: string): void {
   const next = AUDIT_CYCLE[(AUDIT_CYCLE.indexOf(cur) + 1) % AUDIT_CYCLE.length];
   if (next) state.audit[name] = next;
   else delete state.audit[name];
+}
+
+/** Flag / unflag a table as a core app table. */
+export function toggleCore(name: string): void {
+  if (!state.core.delete(name)) state.core.add(name);
+  onAuditChange();
 }
 
 /** Toggle a column's struck (unused / ignore) flag. */
@@ -332,8 +364,7 @@ function bindDrag(): void {
     g.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      cycleAudit(g.dataset.table!);
-      onAuditChange();
+      hooks.contextMenu(g.dataset.table!, e.clientX, e.clientY);
     });
     g.addEventListener("pointerenter", () => hl(g.dataset.table!, true));
     g.addEventListener("pointerleave", () => hl(g.dataset.table!, false));
@@ -353,6 +384,11 @@ export const hooks = {
   beforeChange: () => {},
   /** Snapshots positions now; the returned function pushes it onto the undo stack. */
   captureMove: (): (() => void) => () => {},
+  /** Right-click on a table: open the mark menu at the pointer. */
+  contextMenu: (name: string, _x: number, _y: number) => {
+    cycleAudit(name);
+    onAuditChange();
+  },
 };
 const onLayoutChange = () => hooks.layoutChanged();
 const onAuditChange = () => hooks.auditChanged();
@@ -466,6 +502,11 @@ export function applyFocus(): void {
     b.classList.toggle("bg-white/30", b.dataset.dir === state.focusDir);
   });
   document.getElementById("noteBtn")!.classList.toggle("bg-white/30", !!state.auditNotes[state.focusTable]);
+  const curMark = state.audit[state.focusTable];
+  document.querySelectorAll<HTMLButtonElement>("#markSeg button[data-mark]").forEach((b) => {
+    const m = b.dataset.mark;
+    b.classList.toggle("bg-white/30", m === "core" ? state.core.has(state.focusTable!) : m === curMark);
+  });
   chip.classList.remove("hidden");
   chip.classList.add("flex");
   hooks.focusChanged();

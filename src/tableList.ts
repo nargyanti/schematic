@@ -9,10 +9,10 @@ import { metricOf, state, visTables, type AuditMark } from "./state";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-type SortKey = "name" | "in" | "out" | "audit";
+type SortKey = "name" | "in" | "out" | "audit" | "core";
 
 const MARK_ICON: Record<AuditMark, string> = { done: "✓", warn: "⚠", skip: "—" };
-/** Audit sort puts what still needs attention first: check, unmarked, done, ignored. */
+/** Audit sort puts what still needs attention first: review, unmarked, done, ignored. */
 const AUDIT_ORDER: Record<string, number> = { warn: 0, none: 1, done: 2, skip: 3 };
 
 /** The data changed while the panel was closed; rebuild when it next opens. */
@@ -27,6 +27,7 @@ interface Row {
   fkOut: number;
   mark: AuditMark | undefined;
   note: boolean;
+  core: boolean;
 }
 
 function collectRows(): Row[] {
@@ -39,6 +40,7 @@ function collectRows(): Row[] {
       fkOut: m.out,
       mark: state.audit[t.name],
       note: !!state.auditNotes[t.name],
+      core: state.core.has(t.name),
     };
   });
 }
@@ -48,6 +50,7 @@ const SORTERS: Record<SortKey, (a: Row, b: Row) => number> = {
   in: (a, b) => b.fkIn - a.fkIn || a.name.localeCompare(b.name),
   out: (a, b) => b.fkOut - a.fkOut || a.name.localeCompare(b.name),
   audit: (a, b) => AUDIT_ORDER[a.mark || "none"] - AUDIT_ORDER[b.mark || "none"] || a.name.localeCompare(b.name),
+  core: (a, b) => +b.core - +a.core || a.name.localeCompare(b.name),
 };
 
 function rowEl(r: Row, hidden: boolean): HTMLElement {
@@ -63,6 +66,13 @@ function rowEl(r: Row, hidden: boolean): HTMLElement {
   const name = document.createElement("span");
   name.className = "t-name";
   name.textContent = r.name;
+  if (r.core) {
+    const star = document.createElement("span");
+    star.className = "t-core";
+    star.textContent = "★";
+    star.title = "Core app table";
+    name.prepend(star);
+  }
   row.append(mark, dot, name);
   if (hidden) {
     const h = document.createElement("span");

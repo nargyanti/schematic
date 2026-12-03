@@ -93,6 +93,18 @@
     @apply text-white;
   }
 
+  /* ── Right-click mark menu ── */
+  .mm-item {
+    @apply flex w-full cursor-pointer items-center gap-2 border-none bg-transparent px-3 py-1.5
+           text-left font-sans text-xs text-[#28324d] hover:bg-[#f1f3f9];
+  }
+  .mm-item kbd {
+    @apply ml-auto rounded border border-paper-line bg-[#f4f5f9] px-1 font-mono text-[10px] text-[#7a8199];
+  }
+  .mm-ic {
+    @apply inline-block w-4 text-center;
+  }
+
   /* ── Dropdown panels ── */
   .panel {
     @apply absolute z-[16] hidden max-h-[68vh] w-[300px] overflow-auto rounded-[11px]
@@ -318,4 +330,15 @@
   #err.show { display: block; }
   #busy { display: none; }
   #busy.show { display: flex; }
+}
+
+/* Editor hidden (header "Hide editor" / e): the canvas takes the full width. */
+#app.no-editor #editorPane,
+#app.no-editor #handle {
+  display: none;
+}
+
+#tlList .t-core {
+  color: #e8a317;
+  margin-right: 4px;
 }

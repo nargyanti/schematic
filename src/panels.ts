@@ -172,6 +172,7 @@ export function buildFilterPanel(): void {
   buildSoftList();
   $<HTMLInputElement>("softToggle").checked = state.showSoft;
   $<HTMLInputElement>("auditHide").checked = state.filter.hideDone;
+  $<HTMLInputElement>("coreOnly").checked = state.filter.onlyCore;
   updateFilterBadge();
 }
 
@@ -187,13 +188,18 @@ export function updateFilterBadge(): void {
 }
 
 export function updateStat(): void {
-  const done = Object.values(state.audit).filter((m) => m === "done").length;
+  const marks = Object.values(state.audit);
+  const done = marks.filter((m) => m === "done").length;
+  const review = marks.filter((m) => m === "warn").length;
   const total = state.model.tables.length;
   let s = `${visTables().length}/${total} tables · ${visRefs().length} relations`;
+  if (state.core.size) s += ` · ★ ${state.core.size} core`;
   if (done) s += ` · ✓ ${done}/${total}`;
+  if (review) s += ` · ⚠ ${review} review`;
   if (state.struck.size) s += ` · ⌀ ${state.struck.size} struck`;
   $("stat").textContent = s;
   $("auditCount").textContent = String(done);
+  $("coreCount").textContent = String(state.core.size);
 }
 
 export function togglePanel(id: string): void {
@@ -266,6 +272,7 @@ function ensureVisible(t: Table): boolean {
     f.inMin = Math.min(f.inMin, m.in);
     f.inMax = Math.max(f.inMax, m.in);
     if (state.audit[t.name] === "done") f.hideDone = false;
+    if (!state.core.has(t.name)) f.onlyCore = false;
     buildFilterPanel();
     changed = true;
   }

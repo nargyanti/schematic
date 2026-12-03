@@ -14,7 +14,13 @@
       <b class="text-[15px] font-semibold tracking-[-.01em] text-txt">Schematic</b>
       <span class="font-mono text-[11px] text-muted">dbml · erd</span>
     </div>
+    <button class="btn ml-2" id="btnEditor" title="Show / hide the DBML editor (e)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span id="btnEditorLbl">Hide editor</span>
+    </button>
     <div class="flex-1"></div>
+    <button class="btn" id="btnFull" title="Fullscreen (F11 / x)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path id="fullIcon" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="btnFullLbl">Fullscreen</span>
+    </button>
     <button class="btn" id="btnFit">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM4 14h6v6H4z"/></svg>Arrange
     </button>
@@ -68,7 +74,7 @@
         <button class="chip" id="btnFilter">Filter ▾<span id="filterBadge" class="ml-1 hidden rounded-full bg-accent px-1.5 py-px font-mono text-[10px] text-white"></span></button>
         <button class="chip" id="btnEnum">Enum ▾</button>
         <button class="chip" id="btnIssues">Issues ▾<span id="issuesBadge" class="ml-1 hidden rounded-full bg-accent px-1.5 py-px font-mono text-[10px] text-white"></span></button>
-        <label class="chip chip-toggle" title="Fade edges touching high-degree hub tables"><input type="checkbox" id="hubToggle" checked> Hubs</label>
+        <label class="chip chip-toggle" title="Off = every FK line is drawn. On = fade/hide lines of high-degree hub tables to cut clutter"><input type="checkbox" id="hubToggle"> Fade hubs</label>
         <label class="chip chip-toggle" title="Show only PK and FK columns"><input type="checkbox" id="keyToggle"> Keys</label>
         <div class="chip">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7a8199" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
@@ -85,7 +91,8 @@
               <option value="name">name</option>
               <option value="in">FK in</option>
               <option value="out">FK out</option>
-              <option value="audit">audit (todo first)</option>
+              <option value="audit">audit (review first)</option>
+              <option value="core">★ core first</option>
             </select>
           </div>
           <div class="mt-1 px-1 font-mono text-[10.5px] text-[#98a0b6]"><span id="tlCount"></span> · click a row to focus</div>
@@ -124,7 +131,8 @@
         <div class="panel-sep"></div>
         <div class="panel-title">Audit</div>
         <label class="role-row"><input type="checkbox" id="auditHide"><span>Hide tables marked done</span><span class="cnt" id="auditCount">0</span></label>
-        <div class="soft-row">Right-click a table to cycle its mark: ✓ done → ⚠ check → — ignore. Or focus it and press <b>d</b> / <b>w</b> / <b>s</b> (<b>u</b> clears), <b>n</b> for a note. Alt+click a column to strike it out.</div>
+        <label class="role-row"><input type="checkbox" id="coreOnly"><span>Only ★ core app tables</span><span class="cnt" id="coreCount">0</span></label>
+        <div class="soft-row">Right-click a table for ✓ done / ⚠ review / ★ core / clear. Or focus it and press <b>d</b> / <b>r</b> / <b>c</b> (<b>u</b> clears), <b>n</b> for a note. Alt+click a column to strike it out.</div>
         <button id="auditReset" class="mt-1 w-full cursor-pointer rounded-md border border-[#e2e4ec] bg-[#f1f2f6] p-1.25 font-mono text-[11px] text-[#4a5675] hover:bg-[#e8eaf2]">clear all audit marks</button>
         <button id="struckReset" class="mt-1 w-full cursor-pointer rounded-md border border-[#e2e4ec] bg-[#f1f2f6] p-1.25 font-mono text-[11px] text-[#4a5675] hover:bg-[#e8eaf2]">clear all struck columns</button>
 
@@ -155,6 +163,12 @@
           <button data-dir="down" title="descendants — tables that reference this one" class="cursor-pointer rounded border-none bg-transparent px-1.5 font-mono text-[11px] text-white">↓</button>
           <button data-dir="both" title="both directions" class="cursor-pointer rounded border-none bg-transparent px-1.5 font-mono text-[11px] text-white">↕</button>
         </span>
+        <span class="flex items-center gap-0.5 rounded-md bg-white/20 px-1 py-0.5" id="markSeg">
+          <button data-mark="done" title="Mark as done (d)" class="cursor-pointer rounded border-none bg-transparent px-1.5 font-mono text-[11px] text-white">✓ done</button>
+          <button data-mark="warn" title="Mark for review (r)" class="cursor-pointer rounded border-none bg-transparent px-1.5 font-mono text-[11px] text-white">⚠ review</button>
+          <button data-mark="core" title="Core app table (c)" class="cursor-pointer rounded border-none bg-transparent px-1.5 font-mono text-[11px] text-white">★ core</button>
+          <button data-mark="clear" title="Clear mark (u)" class="cursor-pointer rounded border-none bg-transparent px-1.5 font-mono text-[11px] text-white">clear</button>
+        </span>
         <button id="noteBtn" title="Audit note for this table (n)" class="cursor-pointer rounded border-none bg-transparent px-1 text-white">📝</button>
         <button id="focusClear" class="cursor-pointer border-none bg-transparent text-white">✕</button>
       </div>
@@ -166,6 +180,17 @@
           <button id="noteSave" class="flex-1 cursor-pointer rounded-md border border-accent bg-accent p-1.25 font-mono text-[11px] text-white hover:bg-accent-hi">Save</button>
           <button id="noteDelete" class="flex-1 cursor-pointer rounded-md border border-[#e2e4ec] bg-[#f1f2f6] p-1.25 font-mono text-[11px] text-[#4a5675] hover:bg-[#e8eaf2]">Delete</button>
         </div>
+      </div>
+
+      <div id="markMenu" class="absolute z-30 hidden min-w-44 flex-col rounded-[9px] border border-paper-line bg-white py-1 font-sans text-xs text-[#28324d] shadow-[0_8px_30px_rgba(20,30,60,.18)]">
+        <div id="markMenuTitle" class="truncate border-b border-[#eceef4] px-3 pb-1.5 pt-1 font-mono text-[10.5px] text-[#98a0b6]"></div>
+        <button data-act="done" class="mm-item"><span class="mm-ic text-[#2f9e5f]">✓</span>Mark as done<kbd>d</kbd></button>
+        <button data-act="warn" class="mm-item"><span class="mm-ic text-[#d99a2e]">⚠</span>Mark for review<kbd>r</kbd></button>
+        <button data-act="skip" class="mm-item"><span class="mm-ic text-[#98a0b6]">—</span>Ignore<kbd>s</kbd></button>
+        <button data-act="core" class="mm-item"><span class="mm-ic text-[#e8a317]">★</span><span id="mmCoreLbl">Mark as core app</span><kbd>c</kbd></button>
+        <div class="my-1 h-px bg-[#eceef4]"></div>
+        <button data-act="note" class="mm-item"><span class="mm-ic">📝</span>Audit note<kbd>n</kbd></button>
+        <button data-act="clear" class="mm-item"><span class="mm-ic">✕</span>Clear mark<kbd>u</kbd></button>
       </div>
 
       <div id="helpOverlay" class="absolute inset-0 z-40 hidden items-center justify-center bg-ink/40 backdrop-blur-[2px]">

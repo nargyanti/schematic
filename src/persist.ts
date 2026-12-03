@@ -27,6 +27,7 @@ export interface Snapshot {
     inMax: number;
     roles: Role[];
     hideDone: boolean;
+    onlyCore?: boolean;
   };
   audit: Record<string, AuditMark>;
   showSoft: boolean;
@@ -38,6 +39,8 @@ export interface Snapshot {
   struck?: string[];
   /** Per-table audit notes. Absent in older snapshots. */
   auditNotes?: Record<string, string>;
+  /** Core app table names. Absent in older snapshots. */
+  core?: string[];
   view: { x: number; y: number; s: number };
 }
 
@@ -59,6 +62,7 @@ export function snapshot(): Snapshot {
       inMax: state.filter.inMax,
       roles: [...state.filter.roles],
       hideDone: state.filter.hideDone,
+      onlyCore: state.filter.onlyCore,
     },
     audit: { ...state.audit },
     showSoft: state.showSoft,
@@ -67,6 +71,7 @@ export function snapshot(): Snapshot {
     focusDir: state.focusDir,
     struck: [...state.struck],
     auditNotes: { ...state.auditNotes },
+    core: [...state.core],
     view: { ...state.view },
   };
 }
@@ -105,6 +110,7 @@ export function applySnapshot(d: Partial<Snapshot>): RestoredView {
     if (typeof f.inMax === "number") state.filter.inMax = f.inMax;
     if (Array.isArray(f.roles)) state.filter.roles = new Set(f.roles);
     if (typeof f.hideDone === "boolean") state.filter.hideDone = f.hideDone;
+    if (typeof f.onlyCore === "boolean") state.filter.onlyCore = f.onlyCore;
   }
   if (d.audit) state.audit = { ...d.audit };
   if (typeof d.showSoft === "boolean") state.showSoft = d.showSoft;
@@ -113,6 +119,7 @@ export function applySnapshot(d: Partial<Snapshot>): RestoredView {
   if (d.focusDir === "both" || d.focusDir === "down" || d.focusDir === "up") state.focusDir = d.focusDir;
   if (Array.isArray(d.struck)) state.struck = new Set(d.struck.filter((k) => typeof k === "string"));
   if (d.auditNotes && typeof d.auditNotes === "object") state.auditNotes = { ...d.auditNotes };
+  if (Array.isArray(d.core)) state.core = new Set(d.core.filter((k) => typeof k === "string"));
   buildFilterPanel();
 
   const hasPos = !!d.pos && Object.keys(d.pos).length > 0;

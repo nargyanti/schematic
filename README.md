@@ -157,7 +157,13 @@ draw them with a dashed red **LEGACY** badge. It's empty by default.
 - **Layout** — *By domain* (clustered boxes) or *Flat*. **Density** slider
   controls spacing. Tables (and whole domains) with no edges are packed into a
   grid instead of being strung out into a column.
-- **Hubs** — fade edges of highly-connected tables to cut clutter.
+- **Fade hubs** — off by default, so every FK line is drawn. Turn it on to
+  fade (and, in *By domain* layout, hide) the edges of highly-connected tables
+  when a big schema gets too busy.
+- **Hide / show editor** — the header button (or `e`) gives the canvas the
+  full width; remembered in this browser.
+- **Fullscreen** — the header button (or `x`) puts the whole app in browser
+  fullscreen.
 - **Keys** — hide non-key columns for a high-level view.
 - **Arrange** — re-run auto-layout.
 - **Sessions are saved automatically** — positions, filters, collapsed tables
@@ -210,14 +216,19 @@ rejected individually or per target.
 
 ## Auditing a schema over several sittings
 
-**Right-click a table** to cycle its audit mark: ✓ done → ⚠ needs checking →
-— ignore → unmarked. Marked tables get a coloured stripe; done and ignored ones
-fade back. The status bar counts your progress (`✓ 41/154`), **Hide tables
+**Right-click a table** for the mark menu: ✓ mark as done, ⚠ mark for review,
+— ignore, ★ core app, 📝 note, ✕ clear. The same ✓ done / ⚠ review / ★ core /
+clear buttons sit on the focus chip whenever a table is focused. Marked tables
+get a coloured stripe; done and ignored ones fade back.
+
+**★ Core app** is a separate flag, independent of the audit mark: the table
+gets a gold ring and a star in its header, the Tables list shows ★ (and can sort
+*core first*), and **Only ★ core app tables** in the Filter panel hides the rest. The status bar counts your progress (`✓ 41/154`), **Hide tables
 marked done** clears them off the canvas, and the marks survive both a page
 reload and an edit to the schema text.
 
-- **Keys** — focus a table, then `d` done, `w` needs checking, `s` ignore, `u`
-  clear. Faster than right-clicking through the cycle.
+- **Keys** — focus a table, then `d` done, `r` (or `w`) review, `s` ignore,
+  `c` toggle core, `u` clear. Faster than right-clicking through the cycle.
 - **Notes** — focus a table and press `n` (or the 📝 button on the focus chip)
   to write a free-text audit note: Ctrl+Enter saves, Esc cancels, Delete removes
   it. A table with a note gets a small amber square in its header; hover it to
@@ -240,10 +251,13 @@ Ignored while you are typing in the editor, search box, or note field.
 | `Esc` | Close note editor / open panels / help — then leave path mode — then clear focus |
 | `1` `2` `3` | Focus radius (hops), when a table is focused |
 | `[` `]` `\` | Focus ancestors / descendants / both |
-| `d` `w` `s` `u` | Mark focused table done / needs checking / ignore / unmark |
+| `d` `r` `s` `u` | Mark focused table done / review / ignore / unmark (`w` = review too) |
+| `c` | Toggle ★ core app on the focused table |
 | `n` | Audit note for the focused table |
 | `k` | Toggle **Keys** |
-| `h` | Toggle **Hubs** |
+| `h` | Toggle **Fade hubs** |
+| `e` | Show / hide the DBML editor |
+| `x` | Toggle fullscreen |
 | `f` | Fit view |
 | `m` | Toggle the minimap |
 | `t` | Open the table list and focus its filter box |
@@ -252,7 +266,7 @@ Ignored while you are typing in the editor, search box, or note field.
 | `?` | Show / hide the help overlay |
 
 Mouse: click = focus, Shift+click = path from the focused table, double-click =
-collapse, right-click = cycle audit mark, Alt+click a column = strike it,
+collapse, right-click = mark menu, Alt+click a column = strike it,
 click / drag the minimap = pan.
 
 ## Schema issues — **Issues ▾**
@@ -330,6 +344,8 @@ src/
   history.ts          # undo / redo of table positions, collapse, layout controls
   keys.ts             # keyboard shortcut map + help overlay
   notes.ts            # per-table audit note editor
+  marks.ts            # right-click mark menu + focus-chip mark buttons (done / review / core / clear)
+  chrome.ts           # hide/show editor + fullscreen
   view.ts             # pan / zoom / fit
   panels.ts           # domain / filter / enum panels, search, status
   export.ts           # SVG / PNG / PDF / A4 / Mermaid export

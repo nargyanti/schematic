@@ -18,10 +18,12 @@ import {
   updateStat,
   type Preset,
 } from "./panels";
+import { initChrome } from "./chrome";
+import { initMarks } from "./marks";
 import { initMinimap, scheduleMinimap } from "./minimap";
 import { initNotes } from "./notes";
 import { loadLastSource, saveSession } from "./persist";
-import { applyFocus, applyHubVisibility, buildShell, clearPath, hooks, renderContent, setFocusDir, setFocusHops } from "./render";
+import { applyFocus, buildShell, clearPath, hooks, renderContent, setFocusDir, setFocusHops } from "./render";
 import { rebuildEdges, state, type FocusDir } from "./state";
 import { initTableList, refreshTableList } from "./tableList";
 import { update } from "./update";
@@ -131,7 +133,10 @@ $("spacing").oninput = () => {
   spacingGesture();
   applySpacing();
 };
-$<HTMLInputElement>("hubToggle").onchange = applyHubVisibility;
+$<HTMLInputElement>("hubToggle").onchange = (e) => {
+  (e.target as HTMLInputElement).closest(".chip")!.classList.toggle("act", (e.target as HTMLInputElement).checked);
+  renderContent();
+};
 $<HTMLInputElement>("keyToggle").onchange = (e) => {
   state.hideNonKey = (e.target as HTMLInputElement).checked;
   (e.target as HTMLInputElement).closest(".chip")!.classList.toggle("act", state.hideNonKey);
@@ -211,6 +216,10 @@ $<HTMLInputElement>("auditHide").onchange = (e) => {
   state.filter.hideDone = (e.target as HTMLInputElement).checked;
   refresh();
 };
+$<HTMLInputElement>("coreOnly").onchange = (e) => {
+  state.filter.onlyCore = (e.target as HTMLInputElement).checked;
+  refresh();
+};
 $("auditReset").onclick = () => {
   state.audit = {};
   renderContent();
@@ -245,6 +254,8 @@ $("dirSeg").addEventListener("click", (e) => {
 
 // ── Note editor + keyboard shortcuts (key map lives in keys.ts) ──
 initNotes();
+initMarks();
+initChrome();
 initKeys();
 initHistory();
 initMinimap();

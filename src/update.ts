@@ -36,6 +36,7 @@ export function update(fresh: boolean): void {
       // Same for notes and struck columns: keyed by name, so they follow the
       // table/column through edits and only vanish when it is deleted/renamed.
       for (const n in state.auditNotes) if (!alive.has(n)) delete state.auditNotes[n];
+      state.core.forEach((n) => alive.has(n) || state.core.delete(n));
       const liveCols = new Set(state.model.tables.flatMap((t) => t.columns.map((c) => struckKey(t.name, c.name))));
       state.struck.forEach((k) => liveCols.has(k) || state.struck.delete(k));
       state.activeGroups = new Set(state.model.groups.length ? state.model.groups.map((g) => g.id) : ["_"]);

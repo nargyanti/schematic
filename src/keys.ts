@@ -5,10 +5,12 @@
 // generated from that list, so adding a key (or a modified combo such as
 // "ctrl+z" / "ctrl+y" for undo) is a single new entry and nothing else.
 
+import { toggleEditor, toggleFullscreen } from "./chrome";
 import { redo, undo } from "./history";
+import { closeMarkMenu, isMarkMenuOpen } from "./marks";
 import { toggleMinimap } from "./minimap";
 import { closeNoteEditor, isNoteEditorOpen, openNoteEditor } from "./notes";
-import { applyFocus, clearPath, setAuditMark, setFocusDir, setFocusHops } from "./render";
+import { applyFocus, clearPath, setAuditMark, setFocusDir, setFocusHops, toggleCore } from "./render";
 import { state, type AuditMark } from "./state";
 import { openTableList } from "./tableList";
 import { fitView } from "./view";
@@ -41,6 +43,7 @@ export function toggleHelp(force?: boolean): void {
 
 /** Esc peels back one layer: note editor, panels, help, path finder, then focus. */
 function escape(): void {
+  if (isMarkMenuOpen()) return closeMarkMenu();
   if (isNoteEditorOpen()) return closeNoteEditor();
   const panels = openPanels();
   if (panels.length) return panels.forEach((p) => p.classList.remove("show"));
@@ -68,12 +71,15 @@ const SHORTCUTS: Shortcut[] = [
   { keys: ["]"], label: "]", help: "Focus descendants (tables referencing it)", run: onFocused(() => setFocusDir("down")) },
   { keys: ["\\"], label: "\\", help: "Focus both directions", run: onFocused(() => setFocusDir("both")) },
   { keys: ["d"], label: "d", help: "Mark focused table done", run: mark("done") },
-  { keys: ["w"], label: "w", help: "Mark focused table needs checking", run: mark("warn") },
+  { keys: ["r", "w"], label: "r / w", help: "Mark focused table for review", run: mark("warn") },
   { keys: ["s"], label: "s", help: "Mark focused table ignore", run: mark("skip") },
   { keys: ["u"], label: "u", help: "Clear the focused table's mark", run: mark(undefined) },
+  { keys: ["c"], label: "c", help: "Toggle ★ core app on the focused table", run: onFocused(toggleCore) },
   { keys: ["n"], label: "n", help: "Audit note for focused table", run: onFocused(() => openNoteEditor()) },
   { keys: ["k"], label: "k", help: "Toggle Keys (PK/FK columns only)", run: () => $("keyToggle").click() },
-  { keys: ["h"], label: "h", help: "Toggle Hubs (fade hub edges)", run: () => $("hubToggle").click() },
+  { keys: ["h"], label: "h", help: "Toggle Fade hubs (off = every FK line drawn)", run: () => $("hubToggle").click() },
+  { keys: ["e"], label: "e", help: "Show / hide the DBML editor", run: toggleEditor },
+  { keys: ["x"], label: "x", help: "Toggle fullscreen", run: toggleFullscreen },
   { keys: ["f"], label: "f", help: "Fit view", run: fitView },
   { keys: ["m"], label: "m", help: "Toggle the minimap", run: toggleMinimap },
   { keys: ["t"], label: "t", help: "Open the table list and filter it", run: openTableList },
@@ -88,7 +94,7 @@ const GESTURES: Array<[string, string]> = [
   ["Shift+click table", "With a table focused: show the shortest path to this one (Esc / empty canvas to leave)"],
   ["Click / drag minimap", "Pan the main view there"],
   ["Double-click table", "Collapse / expand columns"],
-  ["Right-click table", "Cycle audit mark: done, check, ignore, none"],
+  ["Right-click table", "Mark menu: done, review, ignore, core app, note, clear"],
   ["Alt+click column", "Strike / unstrike the column (unused)"],
   ["Drag table / canvas", "Move the table / pan"],
   ["Scroll", "Zoom"],

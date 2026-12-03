@@ -13,6 +13,8 @@ export interface FilterState {
   inMax: number;
   roles: Set<Role>;
   hideDone: boolean;
+  /** Show only tables flagged as core app tables. */
+  onlyCore: boolean;
 }
 
 // Central mutable app state. Modules read/mutate through this object so that
@@ -47,6 +49,7 @@ export const state = {
     inMax: Infinity,
     roles: new Set<Role>(["master", "trx", "pivot", "orphan"]),
     hideDone: false,
+    onlyCore: false,
   } as FilterState,
 
   // ── Inferred (soft) relationships ──
@@ -61,6 +64,8 @@ export const state = {
   auditNotes: {} as Record<string, string>,
   /** Columns marked unused/ignored, keyed "table.column". */
   struck: new Set<string>(),
+  /** Tables flagged as the core of the app (★) — independent of the audit mark. */
+  core: new Set<string>(),
 
   /** Lowercased search term; highlights matching column rows. */
   colQuery: "",
@@ -110,6 +115,7 @@ export function resetFilter(): void {
   state.filter.inMax = state.maxIn;
   state.filter.roles = new Set<Role>(["master", "trx", "pivot", "orphan"]);
   state.filter.hideDone = false;
+  state.filter.onlyCore = false;
 }
 
 /** True when a table survives every filter except the domain toggles. */
@@ -120,6 +126,7 @@ export function passesFilter(t: Table): boolean {
   if (m.out < f.outMin || m.out > f.outMax) return false;
   if (m.in < f.inMin || m.in > f.inMax) return false;
   if (f.hideDone && state.audit[t.name] === "done") return false;
+  if (f.onlyCore && !state.core.has(t.name)) return false;
   return true;
 }
 
@@ -131,7 +138,8 @@ export function filterActive(): boolean {
     f.outMax < state.maxOut ||
     f.inMin > 0 ||
     f.inMax < state.maxIn ||
-    f.hideDone
+    f.hideDone ||
+    f.onlyCore
   );
 }
 
